@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hiragana Master - Voice Fixed</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Meiryo', sans-serif;
+            display: flex; flex-direction: row; justify-content: center;
+            min-height: 100vh; margin: 0; background-color: #f5f7fa; color: #333;
+            padding: 20px; box-sizing: border-box;
+        }
+
+        /* ロードマップ */
+        .roadmap { width: 200px; margin-right: 30px; display: flex; flex-direction: column; gap: 10px; }
+        .roadmap-item {
+            background: #fff; padding: 12px; border-radius: 10px;
+            border: 2px solid #ddd; cursor: pointer; text-align: left;
+            font-size: 0.85rem; transition: 0.3s; position: relative;
+        }
+        .roadmap-item.active { border-color: #3498db; background: #eef7ff; font-weight: bold; }
+        .roadmap-item.completed { border-color: #2ecc71; }
+        .roadmap-item.completed::after { content: "✓"; position: absolute; right: 10px; color: #2ecc71; font-weight: bold; }
+        .roadmap-item.final { border: 2px dashed #f1c40f; background: #fff9e6; color: #d35400; }
+        .roadmap-item.final.active { border-style: solid; background: #fef5d1; }
+        .roadmap-title { font-size: 0.7rem; color: #999; display: block; }
+
+        /* メイン */
+        .main-wrapper { max-width: 600px; width: 100%; }
+        .tabs { display: flex; width: 100%; background: #ddd; border-radius: 10px 10px 0 0; overflow: hidden; }
+        .tab-btn { flex: 1; padding: 15px; border: none; cursor: pointer; font-weight: bold; background: #e0e0e0; transition: 0.3s; }
+        .tab-btn.active { background: white; color: #3498db; }
+        .container { background: white; padding: 2rem; border-radius: 0 0 20px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; min-height: 500px; }
+
+        .card-container { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 30px 0; }
+        .char-card { border: 2px solid #3498db; border-radius: 12px; padding: 10px; width: 65px; background: #fff; cursor: pointer; transition: 0.2s; }
+        .char-card:hover { transform: scale(1.05); background: #f0faff; }
+        .hiragana { font-size: 1.8rem; font-weight: bold; display: block; }
+        .meaning { font-size: 1.2rem; background: #f8f9fa; padding: 12px; border-radius: 10px; margin-bottom: 30px; border: 1px dashed #cbd5e0; }
+        .main-btn { background-color: #2ecc71; color: white; border: none; padding: 15px 40px; font-size: 1.2rem; border-radius: 50px; cursor: pointer; font-weight: bold; }
+        
+        /* スピーカーボタンの強化 */
+        .voice-section { margin-bottom: 15px; }
+        .big-voice-btn {
+            background: #3498db; color: white; border: none; 
+            width: 60px; height: 60px; border-radius: 50%; 
+            cursor: pointer; font-size: 2rem; 
+            box-shadow: 0 4px 10px rgba(52, 152, 219, 0.3);
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: 0.2s;
+        }
+        .big-voice-btn:hover { background: #2980b9; transform: scale(1.1); }
+        .big-voice-btn:active { transform: scale(0.95); }
+
+        .screen { display: none; }
+        .screen.active { display: block; }
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .choice-btn { background: #fff; border: 2px solid #dee2e6; font-size: 1.8rem; padding: 15px; border-radius: 15px; cursor: pointer; }
+        
+        .chart-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .chart-item { border: 1px solid #eee; padding: 10px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .chart-item.completed { background: #2ecc71; color: white; }
+
+        @media (max-width: 800px) {
+            body { flex-direction: column; align-items: center; }
+            .roadmap { width: 100%; flex-direction: row; overflow-x: auto; margin-right: 0; margin-bottom: 20px; padding-bottom: 10px; }
+            .roadmap-item { min-width: 130px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="roadmap" id="roadmap"></div>
+
+    <div class="main-wrapper">
+        <div class="tabs">
+            <button id="tab-learn" class="tab-btn active" onclick="switchTab('learn')">Learning</button>
+            <button id="tab-chart" class="tab-btn" onclick="switchTab('chart')">HIRAGANA LIST</button>
+        </div>
+
+        <div class="container">
+            <div id="learn-tab-content">
+                <div id="learning-screen" class="screen active">
+                    <h3 id="step-info">Step 1: Memorize</h3>
+                    <p style="font-size: 0.8rem; color: #3498db; font-weight: bold;">Tap cards to hear voice! / 카드를 탭하면 소리가 납니다!</p>
+                    <div id="card-list" class="card-container"></div>
+                    <div id="meaning-text" class="meaning"></div>
+                    <button id="start-btn" class="main-btn" onclick="startQuiz()">I'm ready!</button>
+                </div>
+
+                <div id="quiz-screen" class="screen">
+                    <h3 id="quiz-type-title">Step 2: Quiz</h3>
+                    <div id="quiz-progress" style="font-size: 0.8rem; color: #999; margin-bottom: 15px;"></div>
+                    
+                    <div class="voice-section">
+                        <button class="big-voice-btn" onclick="speakCurrentTarget()">🔊</button>
+                        <div style="font-size: 0.7rem; color: #3498db; margin-top: 5px;">Listen Again</div>
+                    </div>
+
+                    <h1 id="question-text" style="margin-top: 0;"></h1>
+                    <div class="choices" id="choices-grid"></div>
+                </div>
+
+                <div id="result-screen" class="screen">
+                    <h1 id="result-emoji" style="font-size: 3rem;">🎉</h1>
+                    <div id="level-status-msg" style="font-size: 1.4rem; color: #2ecc71; font-weight: bold; margin-bottom: 10px;">Clear!</div>
+                    <p id="result-desc"></p>
+                    <button id="next-btn" class="main-btn" onclick="nextLevel()">Next Word</button>
+                </div>
+            </div>
+            
+            <div id="chart-tab-content" style="display: none;">
+                <h3 style="color: #7f8c8d; margin-bottom: 5px;">HIRAGANA LIST</h3>
+                <p style="font-size: 0.8rem; color: #666; margin-bottom: 15px;">Click to see meaning & hear sound / 글자를 클릭하면 소리와 의미를 볼 수 있습니다</p>
+                <div id="hiragana-chart" class="chart-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // データセットは前回と同じ（省略せずに全て保持）
+        const hiraganaMasterData = {
+            "あ": {en: "A", ko: "아"}, "い": {en: "I", ko: "이"}, "う": {en: "U", ko: "우"}, "え": {en: "E", ko: "에"}, "お": {en: "O", ko: "오"},
+            "か": {en: "KA", ko: "카"}, "き": {en: "KI", ko: "키"}, "く": {en: "KU", ko: "쿠"}, "け": {en: "KE", ko: "케"}, "こ": {en: "KO", ko: "코"},
+            "さ": {en: "SA", ko: "사"}, "し": {en: "SHI", ko: "시"}, "す": {en: "SU", ko: "스"}, "せ": {en: "SE", ko: "세"}, "そ": {en: "SO", ko: "소"},
+            "た": {en: "TA", ko: "타"}, "ち": {en: "CHI", ko: "치"}, "つ": {en: "TSU", ko: "츠"}, "て": {en: "TE", ko: "テ"}, "と": {en: "TO", ko: "토"},
+            "な": {en: "NA", ko: "나"}, "に": {en: "NI", ko: "니"}, "ぬ": {en: "NU", ko: "누"}, "ね": {en: "NE", ko: "네"}, "の": {en: "NO", ko: "노"},
+            "は": {en: "HA", ko: "하"}, "ひ": {en: "HI", ko: "히"}, "ふ": {en: "FU", ko: "후"}, "へ": {en: "HE", ko: "ヘ"}, "ほ": {en: "HO", ko: "호"},
+            "ま": {en: "MA", ko: "마"}, "み": {en: "MI", ko: "미"}, "む": {en: "MU", ko: "무"}, "め": {en: "ME", ko: "メ"}, "も": {en: "MO", ko: "모"},
+            "や": {en: "YA", ko: "야"}, "ゆ": {en: "YU", ko: "유"}, "よ": {en: "YO", ko: "요"},
+            "ら": {en: "RA", ko: "라"}, "り": {en: "RI", ko: "리"}, "る": {en: "RU", ko: "る"}, "れ": {en: "RE", ko: "レ"}, "ろ": {en: "RO", ko: "ロ"},
+            "わ": {en: "WA", ko: "와"}, "を": {en: "WO", ko: "오"}, "ん": {en: "N", ko: "ㄴ"},
+            "が": {en: "GA", ko: "가"}, "ぎ": {en: "GI", ko: "기"}, "ぐ": {en: "GU", ko: "구"}, "げ": {en: "GE", ko: "げ"}, "ご": {en: "GO", ko: "고"},
+            "だ": {en: "DA", ko: "다"}, "じ": {en: "JI", ko: "지"}, "ず": {en: "ZU", ko: "즈"}, "で": {en: "DE", ko: "데"}, "ど": {en: "DO", ko: "도"},
+            "ば": {en: "BA", ko: "바"}, "び": {en: "BI", ko: "비"}, "ぶ": {en: "BU", ko: "부"}, "べ": {en: "BE", ko: "べ"}, "ぼ": {en: "BO", ko: "보"},
+            "ぱ": {en: "PA", ko: "파"}, "ぴ": {en: "PI", ko: "피"}, "ぷ": {en: "PU", ko: "푸"}, "ぺ": {en: "PE", ko: "ペ"}, "ぽ": {en: "PO", ko: "포"},
+            "っ": {en: "Small TSU", ko: "작은 츠"}, "ょ": {en: "Small YO", ko: "작은 요"}
+        };
+
+        const allLevels = [
+            { name: "ARIGATOU", meaning: "Thank you", chars: ['あ', 'り', 'が', 'と', 'う'] },
+            { name: "KONNICHIWA", meaning: "Hello", chars: ['こ', 'ん', 'に', 'ち', 'は'] },
+            { name: "OYASUMINASAI", meaning: "Good night", chars: ['お', 'や', 'す', 'み', 'な', 'さ', 'い'] },
+            { name: "YOROSHIKU", meaning: "Nice to meet you", chars: ['よ', 'ろ', 'し', 'く', 'お', 'ね', 'が', 'い', 'し', 'ま', 'す'] },
+            { name: "OTSUKARESAMA", meaning: "Good job", chars: ['お', 'つ', 'か', 'れ', 'さ', 'ま', 'で', 'す'] },
+            { name: "ITTEKIMASU", meaning: "I'm leaving", chars: ['い', 'っ', 'て', 'き', 'ま', 'す'] },
+            { name: "HISASHIBURI", meaning: "Long time no see", chars: ['ひ', 'さ', 'し', 'ぶ', 'り'] },
+            { name: "MOSHIMOSHI", meaning: "Hello (phone)", chars: ['も', 'し', 'も', 'し'] },
+            { name: "HOSHIZORA", meaning: "Starry sky", chars: ['ほ', 'し', 'ぞ', 'ら'] },
+            { name: "DAIJOBU", meaning: "I'm okay", chars: ['だ', 'い', 'じ', 'ょ', 'う', 'ぶ', 'で', 'す'] },
+            { name: "FINAL TEST", meaning: "All letters mix!", chars: [], isFinal: true }
+        ];
+
+        let currentLevelIndex = 0;
+        let quizQueue = [];
+        let totalCount = 0;
+        let masteredChars = new Set();
+        let clearedLevels = new Set();
+        let currentTargetChar = "";
+
+        function playVoice(text) {
+            const uttr = new SpeechSynthesisUtterance();
+            uttr.text = text;
+            uttr.lang = 'ja-JP';
+            uttr.rate = 0.8; 
+            window.speechSynthesis.speak(uttr);
+        }
+
+        function speakCurrentTarget() {
+            if (currentTargetChar) playVoice(currentTargetChar);
+        }
+
+        function initLevel(index) {
+            currentLevelIndex = index;
+            const level = allLevels[index];
+            const cardList = document.getElementById('card-list');
+            cardList.innerHTML = '';
+
+            if (level.isFinal) {
+                document.getElementById('step-info').innerText = "🏆 Final Stage";
+                document.getElementById('meaning-text').innerHTML = "<b>Final Exam</b><br>10 random letters";
+            } else {
+                document.getElementById('step-info').innerText = "Step 1: Memorize";
+                level.chars.forEach(h => {
+                    const info = hiraganaMasterData[h] || {en:'?'};
+                    const card = document.createElement('div');
+                    card.className = 'char-card';
+                    card.innerHTML = `<span class="hiragana">${h}</span><span style="font-size:0.7rem; color:#999;">${info.en}</span>`;
+                    card.onclick = () => playVoice(h);
+                    cardList.appendChild(card);
+                });
+                document.getElementById('meaning-text').innerHTML = `<b>${level.name}</b><br><small>${level.meaning}</small>`;
+            }
+            updateRoadmap();
+            showScreen('learning-screen');
+        }
+
+        function updateRoadmap() {
+            const road = document.getElementById('roadmap');
+            road.innerHTML = '';
+            allLevels.forEach((lvl, i) => {
+                const item = document.createElement('div');
+                item.className = `roadmap-item ${i === currentLevelIndex ? 'active' : ''} ${clearedLevels.has(i) ? 'completed' : ''} ${lvl.isFinal ? 'final' : ''}`;
+                item.innerHTML = `<span class="roadmap-title">Level ${i+1}</span>${lvl.name}`;
+                item.onclick = () => initLevel(i);
+                road.appendChild(item);
+            });
+        }
+
+        function startQuiz() {
+            const level = allLevels[currentLevelIndex];
+            if (level.isFinal) {
+                const allKeys = Object.keys(hiraganaMasterData);
+                quizQueue = allKeys.sort(() => Math.random() - 0.5).slice(0, 10);
+            } else {
+                let currentChars = [...level.chars];
+                let pastChars = [];
+                for (let i = 0; i < currentLevelIndex; i++) { if(!allLevels[i].isFinal) pastChars = pastChars.concat(allLevels[i].chars); }
+                let mixChars = [...new Set(pastChars)].sort(() => Math.random() - 0.5).slice(0, 5);
+                quizQueue = currentChars.concat(mixChars).sort(() => Math.random() - 0.5);
+            }
+            totalCount = quizQueue.length;
+            showScreen('quiz-screen');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (quizQueue.length === 0) { finishLevel(); return; }
+            document.getElementById('quiz-progress').innerText = `${totalCount - quizQueue.length + 1} / ${totalCount}`;
+            currentTargetChar = quizQueue[0];
+            const info = hiraganaMasterData[currentTargetChar];
+            document.getElementById('question-text').innerText = `${info.en} / ${info.ko}`;
+            
+            // 問題が出たときに自動再生
+            setTimeout(() => playVoice(currentTargetChar), 300);
+
+            let choices = [currentTargetChar];
+            const keys = Object.keys(hiraganaMasterData).filter(k => k !== "ょ" && k !== "っ");
+            while(choices.length < 4) {
+                let r = keys[Math.floor(Math.random() * keys.length)];
+                if(!choices.includes(r)) choices.push(r);
+            }
+            choices.sort(() => Math.random() - 0.5);
+            const grid = document.getElementById('choices-grid');
+            grid.innerHTML = '';
+            choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerText = c;
+                btn.onclick = () => {
+                    if(c === currentTargetChar) { quizQueue.shift(); showQuestion(); }
+                    else { alert('Wrong!'); initLevel(currentLevelIndex); }
+                };
+                grid.appendChild(btn);
+            });
+        }
+
+        function finishLevel() {
+            clearedLevels.add(currentLevelIndex);
+            if (!allLevels[currentLevelIndex].isFinal) {
+                allLevels[currentLevelIndex].chars.forEach(c => masteredChars.add(c));
+            }
+            showScreen('result-screen');
+            updateRoadmap();
+            document.getElementById('next-btn').style.display = (currentLevelIndex + 1 < allLevels.length) ? 'inline-block' : 'none';
+        }
+
+        function switchTab(tab) {
+            document.getElementById('learn-tab-content').style.display = (tab === 'learn') ? 'block' : 'none';
+            document.getElementById('chart-tab-content').style.display = (tab === 'chart') ? 'block' : 'none';
+            document.getElementById('tab-learn').classList.toggle('active', tab === 'learn');
+            document.getElementById('tab-chart').classList.toggle('active', tab === 'chart');
+            if (tab === 'chart') renderChart();
+        }
+
+        function renderChart() {
+            const chart = document.getElementById('hiragana-chart');
+            chart.innerHTML = '';
+            Object.keys(hiraganaMasterData).forEach(h => {
+                if(h === "ょ" || h === "っ") return;
+                const isM = masteredChars.has(h);
+                const item = document.createElement('div');
+                item.className = `chart-item ${isM ? 'completed' : ''}`;
+                item.innerText = h;
+                item.onclick = () => {
+                    playVoice(h);
+                    alert(`${h} (${hiraganaMasterData[h].en})`);
+                };
+                chart.appendChild(item);
+            });
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+        function nextLevel() { initLevel(currentLevelIndex + 1); }
+
+        initLevel(0);
+    </script>
+</body>
+</html>
